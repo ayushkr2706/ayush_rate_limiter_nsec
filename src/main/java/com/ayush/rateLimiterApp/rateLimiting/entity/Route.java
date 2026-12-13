@@ -1,11 +1,20 @@
 package com.ayush.rateLimiterApp.rateLimiting.entity;
 
+import com.ayush.rateLimiterApp.rateLimiting.enums.HttpMethod;
 import com.ayush.rateLimiterApp.tenantManagement.entity.Tenants;
 import jakarta.persistence.*;
 
 import java.util.UUID;
 
-@Entity(name = "route")
+@Entity
+@Table(name = "route",
+    uniqueConstraints = {
+        @UniqueConstraint(
+                name = "uk_tenant_method_path",
+                columnNames = {"tenant_id", "http_method", "path"}
+        )
+    }
+    )
 public class Route {
 
     @Id
@@ -18,15 +27,16 @@ public class Route {
     @Column(nullable = false)
     private String backendUrl;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private String httpMethod;
+    private HttpMethod httpMethod;
 
     @ManyToOne()
     @JoinColumn(name = "policy_id", nullable = false)
     private Policies policy;
 
     @ManyToOne()
-    @JoinColumn(name = "tenant_id")
+    @JoinColumn(name = "tenant_id", nullable = false)
     private Tenants tenant;
 
     public UUID getRouteId() {
@@ -53,11 +63,11 @@ public class Route {
         this.backendUrl = backendUrl;
     }
 
-    public String getHttpMethod() {
+    public HttpMethod getHttpMethod() {
         return httpMethod;
     }
 
-    public void setHttpMethod(String httpMethod) {
+    public void setHttpMethod(HttpMethod httpMethod) {
         this.httpMethod = httpMethod;
     }
 
