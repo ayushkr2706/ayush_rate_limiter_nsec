@@ -2,11 +2,13 @@ package com.ayush.rateLimiterApp.rateLimiting.service;
 
 
 import com.ayush.rateLimiterApp.apiCredentialManagement.entity.ApiCredentials;
+import com.ayush.rateLimiterApp.apiCredentialManagement.enums.ApiCredentialStatus;
 import com.ayush.rateLimiterApp.apiCredentialManagement.repository.ApiRepository;
 import com.ayush.rateLimiterApp.rateLimiting.dto.ApiKeyInfo;
 import com.ayush.rateLimiterApp.rateLimiting.dto.PolicyInfo;
 import com.ayush.rateLimiterApp.rateLimiting.entity.Policies;
 import com.ayush.rateLimiterApp.rateLimiting.repository.PolicyRepository;
+import com.ayush.rateLimiterApp.tenantManagement.enums.TenantStatus;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
@@ -39,8 +41,8 @@ public class LookUpService {
 
         UUID tenantId = fetchedApiCredentials.getTenant().getTenantId();
 
-        Boolean active = fetchedApiCredentials.getStatus().equalsIgnoreCase("active")
-                && fetchedApiCredentials.getTenant().getStatus().equalsIgnoreCase("active");
+        Boolean active = fetchedApiCredentials.getStatus() == ApiCredentialStatus.ACTIVE
+                && fetchedApiCredentials.getTenant().getStatus() == TenantStatus.ACTIVE;
 
         return new ApiKeyInfo(tenantId, active);
     }

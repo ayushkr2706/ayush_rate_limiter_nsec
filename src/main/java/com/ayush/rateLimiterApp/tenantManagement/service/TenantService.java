@@ -13,6 +13,7 @@ import com.ayush.rateLimiterApp.tenantManagement.entity.Tenants;
 import com.ayush.rateLimiterApp.tenantManagement.entity.UserMembership;
 import com.ayush.rateLimiterApp.tenantManagement.entity.Users;
 import com.ayush.rateLimiterApp.tenantManagement.enums.TenantStatus;
+import com.ayush.rateLimiterApp.tenantManagement.enums.UserStatus;
 import com.ayush.rateLimiterApp.tenantManagement.exception.DuplicateTenantException;
 import com.ayush.rateLimiterApp.tenantManagement.exception.DuplicateUserException;
 import com.ayush.rateLimiterApp.tenantManagement.repository.TenantRepository;
@@ -113,7 +114,7 @@ public class TenantService {
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(registrationRequestDto.getPassword()));
         user.setCreatedAt(LocalDateTime.now());
-        user.setStatus("active");
+        user.setStatus(UserStatus.ACTIVE);
         return user;
     }
 
