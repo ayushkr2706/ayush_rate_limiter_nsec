@@ -1,5 +1,6 @@
-package com.ayush.rateLimiterApp.rateLimiting.entity;
+package com.ayush.rateLimiterApp.routing.entity;
 
+import com.ayush.rateLimiterApp.rateLimiting.entity.Policies;
 import com.ayush.rateLimiterApp.rateLimiting.enums.HttpMethod;
 import com.ayush.rateLimiterApp.tenantManagement.entity.Tenants;
 import jakarta.persistence.*;
@@ -16,6 +17,9 @@ import java.util.UUID;
     }
     )
 public class Route {
+
+    //Route is the mapping between an incoming api request and its destination backend api endpoint.
+    //Route will be configured in our Dashboard UI by the tenant administrator.
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

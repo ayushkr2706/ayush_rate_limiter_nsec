@@ -20,7 +20,7 @@ public class RateLimiterController {
 
     @PostMapping
     public ResponseEntity<RateLimiterResponseDto> isAllowed(@Valid @RequestBody RateLimiterRequestDto rateLimiterRequestDto,
-                                                            @RequestHeader("Authorization") String authorization ){
+                                                            @RequestHeader("X-API-Key") String authorization ){
 
         RateLimiterResponseDto response = rateLimiterService.rateLimit(rateLimiterRequestDto, authorization);
 

@@ -21,7 +21,7 @@ public class SubsidiaryController {
     @PostMapping
     public ResponseEntity<SubsidiaryResponseDto> createSubsidiary(@Valid
                                                                   @RequestBody SubsidiaryRequestDto subsidiaryRequestDto,
-                                                                  @RequestHeader("Authorization") String authorization
+                                                                  @RequestHeader("X-API-Key") String authorization
                                                                   ){
         SubsidiaryResponseDto response = subsidiaryService.createSubsidiary(subsidiaryRequestDto, authorization);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);

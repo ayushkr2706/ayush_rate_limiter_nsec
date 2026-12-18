@@ -1,9 +1,11 @@
 package com.ayush.rateLimiterApp.rateLimiting.entity;
 
 import com.ayush.rateLimiterApp.PolicyManagement.enums.PolicyStatus;
+import com.ayush.rateLimiterApp.rateLimiting.enums.IdentityType;
 import com.ayush.rateLimiterApp.tenantManagement.entity.Tenants;
 import jakarta.persistence.*;
 
+import java.lang.annotation.ElementType;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -19,6 +21,10 @@ public class Policies {
 
     @Column(nullable = false)
     private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private IdentityType identityType;
 
     @Column(nullable = false)
     private int capacity;
@@ -88,4 +94,21 @@ public class Policies {
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public IdentityType getIdentityType() {
+        return identityType;
+    }
+
+    public void setIdentityType(IdentityType identityType) {
+        this.identityType = identityType;
+    }
+
 }

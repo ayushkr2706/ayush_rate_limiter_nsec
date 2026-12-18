@@ -7,8 +7,8 @@ import java.util.UUID;
 public class RateLimitIdentity {
 
     private final UUID tenantId;
-    private final String identifier;
-    private final IdentityType identityType;
+    private final String identifier;    //Which specific user/IP/tenant are we limiting
+    private final IdentityType identityType;    //what type of identity are we using like ip or userId
 
     public RateLimitIdentity(UUID tenantId,
                              String identifier,

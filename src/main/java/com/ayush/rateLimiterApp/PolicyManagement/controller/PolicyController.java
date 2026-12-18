@@ -14,13 +14,13 @@ public class PolicyController {
 
     private final PolicyService policyService;
 
-    public PolicyController(PolicyService policyService){
+    public PolicyController(PolicyService policyService) {
         this.policyService = policyService;
     }
 
     @PostMapping
     public ResponseEntity<PolicyResponseDto> createPolicy(@Valid @RequestBody PolicyRequestDto policyRequestDto,
-                                                          @RequestHeader("Authorization") String authorization){
+            @RequestHeader("X-API-Key") String authorization) {
 
         PolicyResponseDto response = policyService.createPolicy(policyRequestDto, authorization);
         return ResponseEntity.status(HttpStatus.CREATED)
