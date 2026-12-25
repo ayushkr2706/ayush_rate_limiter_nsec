@@ -2,6 +2,7 @@ package com.ayush.rateLimiterApp.PolicyManagement.service;
 
 import com.ayush.rateLimiterApp.PolicyManagement.dto.PolicyRequestDto;
 import com.ayush.rateLimiterApp.PolicyManagement.dto.PolicyResponseDto;
+import com.ayush.rateLimiterApp.PolicyManagement.enums.PolicyStatus;
 import com.ayush.rateLimiterApp.apiCredentialManagement.entity.ApiCredentials;
 import com.ayush.rateLimiterApp.apiCredentialManagement.repository.ApiRepository;
 import com.ayush.rateLimiterApp.apiCredentialManagement.utility.ApiKeyUtil;
@@ -47,7 +48,7 @@ public class PolicyService {
         Policies policy = new Policies();
         policy.setRefillRate(policyRequestDto.getRefillRate());
         policy.setCapacity(policyRequestDto.getCapacity());
-        policy.setStatus("Active");
+        policy.setStatus(PolicyStatus.ACTIVE);
         policy.setCreatedAt(LocalDateTime.now());
         policy.setUpdatedAt(LocalDateTime.now());
         return policy;

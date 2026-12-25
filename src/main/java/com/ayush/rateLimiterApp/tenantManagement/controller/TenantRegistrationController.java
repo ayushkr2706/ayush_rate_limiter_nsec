@@ -2,7 +2,7 @@ package com.ayush.rateLimiterApp.tenantManagement.controller;
 
 import com.ayush.rateLimiterApp.tenantManagement.dto.RegistrationRequestDto;
 import com.ayush.rateLimiterApp.tenantManagement.dto.RegistrationResponseDto;
-import com.ayush.rateLimiterApp.tenantManagement.service.TenantService;
+import com.ayush.rateLimiterApp.tenantManagement.service.TenantRegistrationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -11,27 +11,27 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/register")
-public class TenantController {
+@RequestMapping("/api/auth/register")
+public class TenantRegistrationController {
 
     //The Tenant Controller is responsible only for the registration of the tenant
-    //along with the admin.
-    private final TenantService tenantService;
+    //along with the OWNER.
+    private final TenantRegistrationService tenantRegistrationService;
 
-    public TenantController(TenantService tenantService){
-        this.tenantService = tenantService;
+    public TenantRegistrationController(TenantRegistrationService tenantRegistrationService){
+        this.tenantRegistrationService = tenantRegistrationService;
     }
 
     @PostMapping
     public ResponseEntity<RegistrationResponseDto> registerTenant(@Valid @RequestBody RegistrationRequestDto
                                                                               registrationRequestDto){
-        RegistrationResponseDto response = tenantService.registerTenant(registrationRequestDto);
+        RegistrationResponseDto response = tenantRegistrationService.registerTenant(registrationRequestDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PatchMapping
     public ResponseEntity<Void> softDeleteTenant(@PathVariable UUID tenantId){
-        boolean isDeleted = tenantService.softDeleteTenant(tenantId);
+        boolean isDeleted = tenantRegistrationService.softDeleteTenant(tenantId);
         return null;
     }
 

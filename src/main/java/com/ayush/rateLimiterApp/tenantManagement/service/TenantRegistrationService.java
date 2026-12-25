@@ -2,7 +2,6 @@ package com.ayush.rateLimiterApp.tenantManagement.service;
 
 import com.ayush.rateLimiterApp.apiCredentialManagement.entity.ApiCredentials;
 import com.ayush.rateLimiterApp.apiCredentialManagement.enums.ApiCredentialStatus;
-import com.ayush.rateLimiterApp.apiCredentialManagement.exception.ApiKeyNotFoundException;
 import com.ayush.rateLimiterApp.apiCredentialManagement.repository.ApiRepository;
 import com.ayush.rateLimiterApp.apiCredentialManagement.utility.ApiKeyUtil;
 import com.ayush.rateLimiterApp.invitationManagement.enums.Role;
@@ -29,7 +28,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Service
-public class TenantService {
+public class TenantRegistrationService {
 
     private final TenantRepository tenantRepository;
 
@@ -41,11 +40,11 @@ public class TenantService {
 
     private final PasswordEncoder passwordEncoder;
 
-    public TenantService(TenantRepository tenantRepository,
-                         ApiRepository apiRepository,
-                         PasswordEncoder passwordEncoder,
-                         UserRepository userRepository,
-                         UserMembershipRepository userMembershipRepository) {
+    public TenantRegistrationService(TenantRepository tenantRepository,
+                                     ApiRepository apiRepository,
+                                     PasswordEncoder passwordEncoder,
+                                     UserRepository userRepository,
+                                     UserMembershipRepository userMembershipRepository) {
 
         this.tenantRepository = tenantRepository;
         this.apiRepository = apiRepository;

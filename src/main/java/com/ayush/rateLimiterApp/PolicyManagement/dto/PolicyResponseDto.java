@@ -1,12 +1,17 @@
 package com.ayush.rateLimiterApp.PolicyManagement.dto;
 
-import java.util.UUID;
+import com.ayush.rateLimiterApp.rateLimiting.enums.IdentityType;
+
+import java.time.LocalDateTime;
 
 public class PolicyResponseDto {
 
     private String policyId;
+    private String policyName;
     private int capacity;
     private double refillRate;
+    private IdentityType identityType;
+    private LocalDateTime createdAt;
 
     public String getPolicyId() {
         return policyId;
@@ -30,5 +35,29 @@ public class PolicyResponseDto {
 
     public void setRefillRate(double refillRate) {
         this.refillRate = refillRate;
+    }
+
+    public String getPolicyName() {
+        return policyName;
+    }
+
+    public void setPolicyName(String policyName) {
+        this.policyName = policyName;
+    }
+
+    public IdentityType getIdentityType() {
+        return identityType;
+    }
+
+    public void setIdentityType(IdentityType identityType) {
+        this.identityType = identityType;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
     }
 }

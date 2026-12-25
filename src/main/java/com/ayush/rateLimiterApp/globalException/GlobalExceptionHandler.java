@@ -1,5 +1,6 @@
 package com.ayush.rateLimiterApp.globalException;
 
+import com.ayush.rateLimiterApp.authManagement.exception.BadCredentialsException;
 import com.ayush.rateLimiterApp.rateLimiting.exception.*;
 import com.ayush.rateLimiterApp.tenantManagement.exception.DuplicateTenantException;
 import com.ayush.rateLimiterApp.tenantManagement.exception.DuplicateUserException;
@@ -69,6 +70,11 @@ public class GlobalExceptionHandler {
                 .orElse("Invalid request");
 
         return build(HttpStatus.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ErrorResponse> handleBadCredentialsException(BadCredentialsException ex){
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

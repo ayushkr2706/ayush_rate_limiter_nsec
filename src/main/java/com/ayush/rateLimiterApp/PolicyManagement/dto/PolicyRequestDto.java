@@ -1,11 +1,14 @@
 package com.ayush.rateLimiterApp.PolicyManagement.dto;
 
-import com.ayush.rateLimiterApp.PolicyManagement.enums.PolicyStatus;
+import com.ayush.rateLimiterApp.rateLimiting.enums.IdentityType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 public class PolicyRequestDto {
+
+    @NotBlank(message = "Policy policyName cannot be blank")
+    private String policyName;
 
     @NotNull(message = "Capacity is required")
     @Positive(message = "Capacity must be greater than 0")
@@ -15,30 +18,39 @@ public class PolicyRequestDto {
     @Positive(message = "Refill rate must be greater than 0")
     private Double refillRate;
 
-    @NotBlank(message = "Policy name cannot be blank")
-    private String name;
+    @NotNull(message = "Identity type is required")
+   private IdentityType identityType;
 
-    public int getCapacity() {
-        return capacity;
+
+    public String getPolicyName() {
+        return policyName;
     }
 
-    public void setCapacity(int capacity) {
+    public void setPolicyName(String policyName) {
+        this.policyName = policyName;
+    }
+
+    public void setCapacity(Integer capacity) {
         this.capacity = capacity;
     }
 
-    public double getRefillRate() {
+    public Integer getCapacity() {
+        return capacity;
+    }
+
+    public Double getRefillRate() {
         return refillRate;
     }
 
-    public void setRefillRate(double refillRate) {
+    public void setRefillRate(Double refillRate) {
         this.refillRate = refillRate;
     }
 
-    public String getName() {
-        return name;
+    public IdentityType getIdentityType() {
+        return identityType;
     }
 
-    public void setName(String name) {
-        this.name = name;
+    public void setIdentityType(IdentityType identityType) {
+        this.identityType = identityType;
     }
 }

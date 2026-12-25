@@ -5,7 +5,6 @@ import com.ayush.rateLimiterApp.rateLimiting.enums.IdentityType;
 import com.ayush.rateLimiterApp.tenantManagement.entity.Tenants;
 import jakarta.persistence.*;
 
-import java.lang.annotation.ElementType;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -20,7 +19,7 @@ public class Policies {
     private Tenants tenant;
 
     @Column(nullable = false)
-    private String name;
+    private String policyName;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -95,12 +94,12 @@ public class Policies {
         this.updatedAt = updatedAt;
     }
 
-    public String getName() {
-        return name;
+    public String getPolicyName() {
+        return policyName;
     }
 
-    public void setName(String name) {
-        this.name = name;
+    public void setPolicyName(String policyName) {
+        this.policyName = policyName;
     }
 
     public IdentityType getIdentityType() {

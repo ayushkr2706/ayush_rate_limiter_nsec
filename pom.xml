@@ -11,7 +11,7 @@
 	<groupId>com.ayush</groupId>
 	<artifactId>rateLimiterApp</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
+	<policyName/>
 	<description/>
 	<url/>
 	<licenses>
