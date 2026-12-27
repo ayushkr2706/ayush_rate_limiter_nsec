@@ -10,6 +10,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
 
+    //Put the returned SecurityFilterChain object in the Spring IOC container.
     @Bean
     public SecurityFilterChain createFilterChain(HttpSecurity httpSecurity) throws Exception{
 
@@ -31,7 +32,7 @@ public class SecurityConfig {
                             .anyRequest().authenticated();
                 });
 
-        //Builds a SecurityFilterChain object and put it to the Spring IOC Container.
+        //Builds a SecurityFilterChain object and return it.
         return httpSecurity.build();
     }
 }
