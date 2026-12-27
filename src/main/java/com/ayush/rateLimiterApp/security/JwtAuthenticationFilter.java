@@ -49,7 +49,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (SecurityContextHolder.getContext().getAuthentication() == null) {
 
-            if(authHeader != null && authHeader.startsWith("Bearer ")) {
+            if(authHeader != null) {
+
+                if (!authHeader.startsWith("Bearer ") || authHeader.length() == 7) {
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
+                            "Invalid Authorization header");
+                    return;
+                }
+
                 token = authHeader.substring(7);
 
                 try {
