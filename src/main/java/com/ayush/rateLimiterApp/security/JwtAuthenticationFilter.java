@@ -20,6 +20,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.Optional;
 import java.util.UUID;
 
 @Component
@@ -40,45 +41,53 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain)
-            throws ServletException, IOException {
+                                    throws ServletException, IOException {
 
         String authHeader = request.getHeader("Authorization");
 
         String token = "";
 
-        if(authHeader != null && authHeader.startsWith("Bearer ")){
-            token  = authHeader.substring(7);
+        if (SecurityContextHolder.getContext().getAuthentication() == null) {
 
-        try {
-            Claims claims = jwtService.parseToken(token);
+            if(authHeader != null && authHeader.startsWith("Bearer ")) {
+                token = authHeader.substring(7);
 
-            String userId = claims.getSubject();
+                try {
+                    Claims claims = jwtService.parseToken(token);
 
-            UUID userUUID = UUID.fromString(userId);
+                    String userId = claims.getSubject();
 
-            Users user = userRepository.findById(userUUID)
-                    .orElseThrow(() -> new UserNotFoundException("User does not exist"));
+                    UUID userUUID = UUID.fromString(userId);
 
-            if (user.getStatus() != UserStatus.ACTIVE) {
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Account is inactive");
-                return;
+                    Optional<Users> optionalUser = userRepository.findById(userUUID);
+
+                    if (optionalUser.isEmpty()) {
+                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired token");
+                        return;
+                    }
+
+                    Users user = optionalUser.get();
+
+                    if (user.getStatus() != UserStatus.ACTIVE) {
+                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Account is inactive");
+                        return;
+                    }
+
+
+                    SecurityContext context = SecurityContextHolder.getContext();
+                    Authentication authentication = new UsernamePasswordAuthenticationToken(
+                            user,
+                            null,
+                            Collections.emptyList()
+                    );
+
+                    context.setAuthentication(authentication);
+                } catch (JwtException | IllegalArgumentException exception) {
+                    SecurityContextHolder.clearContext();
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired token");
+                    return;
+                }
             }
-
-            if (SecurityContextHolder.getContext().getAuthentication() == null) {
-                SecurityContext context = SecurityContextHolder.getContext();
-                Authentication authentication = new UsernamePasswordAuthenticationToken(
-                        user,
-                        null,
-                        Collections.emptyList()
-                );
-                context.setAuthentication(authentication);
-            }
-        }
-        catch (JwtException | IllegalArgumentException exception){
-            SecurityContextHolder.clearContext();
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired token");
-            return;
-        }
 
         }
 
