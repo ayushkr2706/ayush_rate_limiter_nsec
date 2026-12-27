@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/auth/register")
+@RequestMapping("/api/auth")
 public class TenantRegistrationController {
 
     //The Tenant Controller is responsible only for the registration of the tenant
@@ -22,17 +22,17 @@ public class TenantRegistrationController {
         this.tenantRegistrationService = tenantRegistrationService;
     }
 
-    @PostMapping
+    @PostMapping("/register")
     public ResponseEntity<RegistrationResponseDto> registerTenant(@Valid @RequestBody RegistrationRequestDto
                                                                               registrationRequestDto){
         RegistrationResponseDto response = tenantRegistrationService.registerTenant(registrationRequestDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @PatchMapping
-    public ResponseEntity<Void> softDeleteTenant(@PathVariable UUID tenantId){
-        boolean isDeleted = tenantRegistrationService.softDeleteTenant(tenantId);
-        return null;
-    }
+//    @PatchMapping
+//    public ResponseEntity<Void> softDeleteTenant(@PathVariable UUID tenantId){
+//        boolean isDeleted = tenantRegistrationService.softDeleteTenant(tenantId);
+//        return null;
+//    }
 
 }

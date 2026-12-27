@@ -1,6 +1,7 @@
 package com.ayush.rateLimiterApp.subsidiaryManagement.service;
 
 import com.ayush.rateLimiterApp.apiCredentialManagement.entity.ApiCredentials;
+import com.ayush.rateLimiterApp.apiCredentialManagement.enums.ApiCredentialStatus;
 import com.ayush.rateLimiterApp.apiCredentialManagement.repository.ApiRepository;
 import com.ayush.rateLimiterApp.apiCredentialManagement.utility.ApiKeyUtil;
 import com.ayush.rateLimiterApp.rateLimiting.exception.InvalidApiKeyException;
@@ -9,6 +10,7 @@ import com.ayush.rateLimiterApp.rateLimiting.exception.TenantNotAllowedException
 import com.ayush.rateLimiterApp.subsidiaryManagement.dto.SubsidiaryRequestDto;
 import com.ayush.rateLimiterApp.subsidiaryManagement.dto.SubsidiaryResponseDto;
 import com.ayush.rateLimiterApp.tenantManagement.entity.Tenants;
+import com.ayush.rateLimiterApp.tenantManagement.enums.TenantStatus;
 import com.ayush.rateLimiterApp.tenantManagement.repository.TenantRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,7 +45,7 @@ public class SubsidiaryService {
         ApiCredentials apiCredential = apiRepository.findByKeyHash(keyHash)
                 .orElseThrow(() -> new InvalidApiKeyException());
 
-        if(!"active".equalsIgnoreCase(apiCredential.getStatus())){
+        if(!apiCredential.getStatus().equals(ApiCredentialStatus.ACTIVE)){
             throw new InvalidApiKeyException();
         }
 
@@ -55,7 +57,7 @@ public class SubsidiaryService {
                     "subsidiaries");
         }
 
-        if("active".equalsIgnoreCase(parentTenant.getStatus())){
+        if(apiCredential.getStatus().equals(ApiCredentialStatus.ACTIVE)){
 
             Tenants subsidiaryToBeSaved = mapToTenantsEntity(subsidiaryRequestDto, parentTenantId);
             Tenants savedSubsidiary = tenantRepository.saveAndFlush(subsidiaryToBeSaved);
@@ -83,7 +85,7 @@ public class SubsidiaryService {
         tenant.setCompanyName(subsidiaryRequestDto.getCompanyName());
         tenant.setCreatedAt(LocalDateTime.now());
         tenant.setUpdatedAt(LocalDateTime.now());
-        tenant.setStatus("active");
+        tenant.setStatus(TenantStatus.ACTIVE);
         return tenant;
     }
 
@@ -93,7 +95,7 @@ public class SubsidiaryService {
         apiCredential.setKeyHash(ApiKeyUtil.hash(subsidiaryApiKey));
         apiCredential.setKeyHint(subsidiaryApiKey.substring(0, 12));
         apiCredential.setTenant(savedSubsidiary);
-        apiCredential.setStatus("active");
+        apiCredential.setStatus(ApiCredentialStatus.ACTIVE);
         apiCredential.setCreatedAt(LocalDateTime.now());
         apiCredential.setUpdatedAt(LocalDateTime.now());
         return apiCredential;
@@ -103,7 +105,7 @@ public class SubsidiaryService {
 
         SubsidiaryResponseDto response = new SubsidiaryResponseDto();
         response.setCompanyName(subsidiary.getCompanyName());
-        response.setStatus(subsidiary.getStatus());
+        response.setStatus(TenantStatus.ACTIVE);
         return response;
     }
 }

@@ -1,5 +1,7 @@
 package com.ayush.rateLimiterApp.subsidiaryManagement.dto;
 
+import com.ayush.rateLimiterApp.tenantManagement.enums.TenantStatus;
+
 import java.time.LocalDateTime;
 
 public class SubsidiaryResponseDto {
@@ -7,7 +9,7 @@ public class SubsidiaryResponseDto {
     private String companyName;
     private String parentCompanyName;
     private String apiKey;
-    private String status;
+    private TenantStatus status;
     private LocalDateTime createdAt;
 
     public String getCompanyName() {
@@ -34,11 +36,11 @@ public class SubsidiaryResponseDto {
         this.apiKey = apiKey;
     }
 
-    public String getStatus() {
+    public TenantStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(TenantStatus status) {
         this.status = status;
     }
 

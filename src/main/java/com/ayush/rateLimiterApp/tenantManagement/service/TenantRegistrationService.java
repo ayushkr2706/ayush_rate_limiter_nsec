@@ -11,6 +11,7 @@ import com.ayush.rateLimiterApp.tenantManagement.dto.RegistrationResponseDto;
 import com.ayush.rateLimiterApp.tenantManagement.entity.Tenants;
 import com.ayush.rateLimiterApp.tenantManagement.entity.UserMembership;
 import com.ayush.rateLimiterApp.tenantManagement.entity.Users;
+import com.ayush.rateLimiterApp.tenantManagement.enums.MembershipStatus;
 import com.ayush.rateLimiterApp.tenantManagement.enums.TenantStatus;
 import com.ayush.rateLimiterApp.tenantManagement.enums.UserStatus;
 import com.ayush.rateLimiterApp.tenantManagement.exception.DuplicateTenantException;
@@ -101,6 +102,7 @@ public class TenantRegistrationService {
         userMembership.setUser(savedUser);
         userMembership.setTenant(savedTenant);
         userMembership.setRole(Role.OWNER);
+        userMembership.setStatus(MembershipStatus.ACTIVE);
         return userMembership;
     }
 

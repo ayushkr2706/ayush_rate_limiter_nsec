@@ -1,0 +1,37 @@
+package com.ayush.rateLimiterApp.security;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+public class SecurityConfig {
+
+    @Bean
+    public SecurityFilterChain createFilterChain(HttpSecurity httpSecurity) throws Exception{
+
+        //Disable the CSRF (Cross-Site Request Forgery)
+        httpSecurity
+                .csrf(csrf -> csrf.disable());
+
+        //Set the Authentication to be STATELESS.
+        httpSecurity
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+
+        //Make register and login endpoints public but secure others.
+        httpSecurity
+                .authorizeHttpRequests(auth -> {
+                    auth.requestMatchers(HttpMethod.POST,"/api/auth/register",
+                                    "/api/auth/login")
+                            .permitAll()
+                            .anyRequest().authenticated();
+                });
+
+        //Builds a SecurityFilterChain object and put it to the Spring IOC Container.
+        return httpSecurity.build();
+    }
+}
