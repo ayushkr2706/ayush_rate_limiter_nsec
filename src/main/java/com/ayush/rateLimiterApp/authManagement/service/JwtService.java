@@ -1,6 +1,7 @@
 package com.ayush.rateLimiterApp.authManagement.service;
 
 import com.ayush.rateLimiterApp.tenantManagement.entity.Users;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -40,6 +41,12 @@ public class JwtService {
 
     public long getExpirationMs(){
         return expirationMs;
+    }
+
+    public Claims parseToken(String token){
+
+        return Jwts.parser().requireIssuer("secureapi").verifyWith(getSigningKey())
+                .build().parseSignedClaims(token).getPayload();
     }
 
 }

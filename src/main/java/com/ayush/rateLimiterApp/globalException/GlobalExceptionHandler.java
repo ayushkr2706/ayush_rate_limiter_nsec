@@ -4,6 +4,7 @@ import com.ayush.rateLimiterApp.authManagement.exception.BadCredentialsException
 import com.ayush.rateLimiterApp.rateLimiting.exception.*;
 import com.ayush.rateLimiterApp.tenantManagement.exception.DuplicateTenantException;
 import com.ayush.rateLimiterApp.tenantManagement.exception.DuplicateUserException;
+import com.ayush.rateLimiterApp.tenantManagement.exception.UserNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -49,6 +50,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleTenantNotAllowedException(
             TenantNotAllowedException ex){
         return build(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleUserNotFoundException(UserNotFoundException ex){
+        return build(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
     @ExceptionHandler(PolicyNotFoundException.class)
