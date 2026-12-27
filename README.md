@@ -16,7 +16,6 @@ Tenants register once, receive an API key, and define their own limits (policies
 - [Design decisions](#design-decisions)
 - [Security](#security)
 - [Performance](#performance)
-- [Project structure](#project-structure)
 - [Roadmap](#roadmap)
 - [Author](#author)
 
@@ -284,22 +283,6 @@ Because everything ran on one machine, compare these numbers with each other, no
 
 ---
 
-## Project structure
-
-```
-src/main/java/com/ayush/rateLimiterApp
-├── rateLimiting            # controller, service, token bucket limiter, DTOs
-├── tenantManagement   # tenant registration
-├── apiCredentialManagement # API key storage
-├── globalException         # consistent error responses
-└── config                  # password encoder, cache and other settings
-
-src/main/resources
-├── scripts/tokenBucket.lua # the atomic token bucket script
-└── application.properties
-```
-
----
 
 ## Roadmap
 
