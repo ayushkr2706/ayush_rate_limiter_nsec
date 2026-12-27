@@ -43,6 +43,7 @@ public class JwtService {
         return expirationMs;
     }
 
+
     public Claims parseToken(String token){
 
         return Jwts.parser().requireIssuer("secureapi").verifyWith(getSigningKey())

@@ -3,7 +3,6 @@ package com.ayush.rateLimiterApp.security;
 import com.ayush.rateLimiterApp.authManagement.service.JwtService;
 import com.ayush.rateLimiterApp.tenantManagement.entity.Users;
 import com.ayush.rateLimiterApp.tenantManagement.enums.UserStatus;
-import com.ayush.rateLimiterApp.tenantManagement.exception.UserNotFoundException;
 import com.ayush.rateLimiterApp.tenantManagement.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -45,8 +44,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String authHeader = request.getHeader("Authorization");
 
-        String token = "";
-
         if (SecurityContextHolder.getContext().getAuthentication() == null) {
 
             if(authHeader != null) {
@@ -57,7 +54,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     return;
                 }
 
-                token = authHeader.substring(7);
+                String token = authHeader.substring(7);
 
                 try {
                     Claims claims = jwtService.parseToken(token);
@@ -80,15 +77,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         return;
                     }
 
-
-                    SecurityContext context = SecurityContextHolder.getContext();
                     Authentication authentication = new UsernamePasswordAuthenticationToken(
                             user,
                             null,
                             Collections.emptyList()
                     );
 
+                    SecurityContext context = SecurityContextHolder.createEmptyContext();
                     context.setAuthentication(authentication);
+                    SecurityContextHolder.setContext(context);
+
                 } catch (JwtException | IllegalArgumentException exception) {
                     SecurityContextHolder.clearContext();
                     response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired token");
