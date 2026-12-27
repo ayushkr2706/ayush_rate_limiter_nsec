@@ -1,8 +1,8 @@
-# Rate Limiter as a Service
+# API Gateway Rate Limiter
 
-A multi-tenant rate-limiting service built with **Java 21, Spring Boot, Redis, MySQL and Caffeine**, plus a small **Java client library** that applications use to ask the service "is this request allowed?".
+A multi-tenant **API gateway with built-in rate limiting**, built with **Java 25, Spring Boot, Redis, MySQL and Caffeine**.
 
-Tenants register once, receive an API key, and define their own limits (policies). Their applications then call the service for every incoming request and either let it through or answer with **HTTP 429 Too Many Requests**.
+Tenants register once, receive an API key, and define their own limits (policies). Requests go through the gateway, which either forwards them to the tenant's backend or rejects them with **HTTP 429 Too Many Requests**. The backend needs no SDK, so it can be written in any language.
 
 ---
 
@@ -13,7 +13,6 @@ Tenants register once, receive an API key, and define their own limits (policies
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
 - [API reference](#api-reference)
-- [Using the Java client library](#using-the-java-client-library)
 - [Design decisions](#design-decisions)
 - [Security](#security)
 - [Performance](#performance)
@@ -30,7 +29,7 @@ Tenants register once, receive an API key, and define their own limits (policies
 - **Multi-tenant**: every tenant has its own API key and its own policies. Buckets are keyed by `tenantId:policyId:userIp`, so tenants can never share or affect each other's limits.
 - **Caffeine caching** of API key and policy lookups, so the hot path rarely touches MySQL.
 - **Helpful responses**: every answer includes whether the request is allowed, the remaining tokens, and how many seconds to wait (`retryAfter`).
-- **Reusable Java client library** with configurable timeouts and a fail-open / fail-closed option, so a rate limiter problem never takes down the tenant's application.
+- **Language-agnostic gateway**: any HTTP backend can sit behind it, with no client library to install.
 - **Secure by default**: BCrypt-hashed passwords, hashed API keys, input validation, and a consistent JSON error format.
 - **Fails fast**: short Redis timeouts mean the service answers with `503` quickly instead of hanging when Redis is down.
 
@@ -40,23 +39,19 @@ Tenants register once, receive an API key, and define their own limits (policies
 
 ```mermaid
 flowchart LR
-    U[End user] --> T[Tenant application]
-    T -->|uses| L[Rate limiter client library]
-    L -->|POST /api/rate-limit<br/>API key + policyId + userIp| S[Rate limiter service<br/>Spring Boot]
-    S -->|tenant and policy lookup| C[(Caffeine cache)]
+    U[End user] -->|request| G[API gateway<br/>Spring Boot]
+    G -->|tenant and policy lookup| C[(Caffeine cache)]
     C -->|cache miss| M[(MySQL)]
-    S -->|atomic Lua script| R[(Redis<br/>token buckets)]
-    S -->|allowed, retryAfter, remainingTokens| L
-    L -->|allowed or blocked| T
-    T -->|200 OK or 429| U
+    G -->|atomic Lua script| R[(Redis<br/>token buckets)]
+    G -->|allowed| B[Tenant backend]
+    G -->|blocked| X[429 Too Many Requests]
 ```
 
-1. A user calls the tenant's application.
-2. The tenant's application asks the rate limiter (through the client library) whether this user may continue.
-3. The service identifies the tenant from the API key and loads the policy. Both lookups are served from the Caffeine cache and only go to MySQL on a cache miss.
-4. The service runs the token bucket script in Redis.
-5. The service answers with `allowed`, `remainingTokens` and `retryAfter`.
-6. The tenant lets the request through, or returns **HTTP 429**.
+1. A user sends a request to the gateway.
+2. The gateway identifies the tenant from the API key and loads the policy. Both lookups are served from the Caffeine cache and only go to MySQL on a cache miss.
+3. The gateway runs the token bucket script in Redis.
+4. If a token is available, the request is forwarded to the tenant's backend and its response is returned.
+5. Otherwise the gateway returns **HTTP 429**.
 
 ### The token bucket in one paragraph
 
@@ -68,12 +63,11 @@ Each user has a bucket that holds up to `capacity` tokens and starts full. Each 
 
 | Area | Technology |
 |---|---|
-| Language | Java 21 |
+| Language | Java 25 |
 | Framework | Spring Boot 4 (Spring Web MVC, Spring Data JPA, Spring Data Redis) |
 | Rate limit state | Redis, with a Lua script |
 | Tenant and policy data | MySQL 8 |
 | Caching | Caffeine (in-process cache for API key and policy lookups) |
-| Client library | Java `HttpClient`, Jackson |
 | Password hashing | BCrypt (`spring-security-crypto`) |
 | Load testing | Apache JMeter |
 | Build tool | Maven |
@@ -84,7 +78,7 @@ Each user has a bucket that holds up to `capacity` tokens and starts full. Each 
 
 ### Prerequisites
 
-- Java 21
+- Java 25
 - Maven
 - MySQL 8 running locally
 - Redis running locally (default port 6379)
@@ -92,7 +86,7 @@ Each user has a bucket that holds up to `capacity` tokens and starts full. Each 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/<your-username>/<your-repo>.git
+git clone https://github.com/ayushkr2706/<your-repo>.git
 cd <your-repo>
 ```
 
@@ -228,59 +222,6 @@ All errors use the same JSON shape:
 
 ---
 
-## Using the Java client library
-
-The client library lives in its own module / repository so tenants can add it to their own applications.
-
-### Add the dependency
-
-```xml
-<dependency>
-    <groupId>com.ayush</groupId>
-    <artifactId>rate-limiter-client</artifactId>
-    <version>1.0.0</version>
-</dependency>
-```
-
-> The coordinates above are placeholders. Replace them with the values from the library's `pom.xml`.
-
-### Basic usage
-
-```java
-RateLimiterClient client = new RateLimiterClient("http://localhost:8080", "YOUR_API_KEY");
-
-Response result = client.invokeRateLimit("YOUR_POLICY_ID", "203.0.113.5");
-
-if (result.isAllowed()) {
-    // let the request through
-} else {
-    // respond with HTTP 429 and a Retry-After header
-}
-```
-
-Create **one** client when your application starts and reuse it for every request.
-
-### Custom settings
-
-```java
-RateLimiterConfig config = new RateLimiterConfig();
-config.setConnectTimeout(Duration.ofSeconds(2));
-config.setRequestTimeout(Duration.ofMillis(800));
-config.setFailOpen(false);   // block users if the rate limiter is unreachable
-
-RateLimiterClient client = new RateLimiterClient("http://localhost:8080", "YOUR_API_KEY", config);
-```
-
-| Setting | Default | Meaning |
-|---|---|---|
-| `connectTimeout` | 1 second | How long to wait while connecting |
-| `requestTimeout` | 500 ms | How long to wait for the answer |
-| `failOpen` | `true` | If the service is slow or down: `true` allows the request, `false` blocks it |
-
-`invokeRateLimit` never throws. If the service cannot be reached, the library returns a fallback answer according to `failOpen`, so a rate limiter outage cannot break the tenant's application.
-
----
-
 ## Design decisions
 
 **Why Redis with a Lua script?**
@@ -295,11 +236,11 @@ An early version carried unused refill time forward, which let extra requests th
 **Why cache API key and policy lookups with Caffeine?**
 Every rate-limit check needs the tenant (from the API key) and the policy, and both rarely change. Looking them up in MySQL on every request adds work to the hottest path of the service. Caffeine keeps them in memory inside the application, so repeated checks skip the database round trip. The tradeoff is that cached data can be briefly stale: a changed policy or a deactivated tenant is only picked up once the cached entry expires or is evicted. Bucket state itself is never cached this way. It always lives in Redis, so the token counts stay accurate.
 
-**Why fail-open by default in the library?**
-A rate limiter should protect a tenant's system, not become the reason it goes down. If the service is unreachable, the default is to allow the request. Tenants who prefer to block can switch to fail-closed.
+**Why a gateway instead of a client library?**
+A library ties tenants to one language and needs code changes in their application. A gateway works with any HTTP backend. The tradeoff is an extra network hop, and the gateway must stay highly available.
 
 **Why short timeouts?**
-A rate-limit check sits in front of every request, so waiting a long time for it would slow down the whole tenant application. Short timeouts keep a problem in the rate limiter from spreading.
+A rate-limit check sits in front of every request, so waiting a long time for it would slow down every request passing through the gateway. Short timeouts keep a problem in the rate limiter from spreading.
 
 ---
 
@@ -317,6 +258,7 @@ A rate-limit check sits in front of every request, so waiting a long time for it
 ## Performance
 
 Load-tested with Apache JMeter on a single laptop, where the application, MySQL, Redis and JMeter all ran on the same machine. Each workload was run with Caffeine caching **enabled** and **disabled** (API key and policy lookups), and the figures below are averages across runs.
+
 
 **Setup:** 50 concurrent users, 5 second ramp-up, 30 seconds.
 
@@ -366,14 +308,14 @@ src/main/resources
 - [x] Hashed passwords and hashed API keys
 - [x] Validation and consistent error responses
 - [x] Fast failure when Redis is down
-- [x] Java client library with fail-open and configurable timeouts
+- [x] Move from a Java client library to an API gateway
 - [x] Baseline load test with JMeter
 - [x] Cache API key and policy lookups with Caffeine, then re-measure
 - [ ] Structured logging, health checks and metrics
-- [ ] Automated tests (Lua script, library and API)
+- [ ] Automated tests (Lua script, gateway and API)
 - [ ] Docker and Docker Compose setup
 - [ ] CI with GitHub Actions
-- [ ] Publish the client library and add a Spring Boot starter
+- [ ] Load test the gateway end to end
 
 ---
 
