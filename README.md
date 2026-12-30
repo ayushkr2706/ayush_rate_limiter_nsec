@@ -1,308 +1,584 @@
-# API Gateway Rate Limiter
+# Secure API
 
-A multi-tenant **API gateway with built-in rate limiting**, built with **Java 25, Spring Boot, Redis, MySQL and Caffeine**.
+**Secure API** is a multi-tenant API gateway and rate-limiting service built with Java, Spring Boot, Redis, MySQL, and Caffeine.
 
-Tenants register once, receive an API key, and define their own limits (policies). Requests go through the gateway, which either forwards them to the tenant's backend or rejects them with **HTTP 429 Too Many Requests**. The backend needs no SDK, so it can be written in any language.
+It authenticates tenant requests with API keys, manages tenant-specific policies, and applies an atomic token bucket algorithm before traffic reaches a protected backend. The gateway is backend-agnostic, so consumers do not need to install a language-specific SDK.
+
+[![Java](https://img.shields.io/badge/Java-25-orange)](https://www.oracle.com/java/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0.6-brightgreen)](https://spring.io/projects/spring-boot)
+[![Redis](https://img.shields.io/badge/Redis-Required-red)](https://redis.io/)
+[![MySQL](https://img.shields.io/badge/MySQL-Required-blue)](https://www.mysql.com/)
+[![License](https://img.shields.io/badge/License-TBD-lightgrey)](#license)
 
 ---
 
-## Table of contents
+## Table of Contents
 
+- [Overview](#overview)
 - [Features](#features)
-- [How it works](#how-it-works)
-- [Tech stack](#tech-stack)
-- [Getting started](#getting-started)
-- [API reference](#api-reference)
-- [Design decisions](#design-decisions)
-- [Security](#security)
+- [Architecture](#architecture)
+- [Tech Stack](#tech-stack)
+- [Requirements](#requirements)
+- [Configuration](#configuration)
+- [Quick Start](#quick-start)
+- [API Reference](#api-reference)
+- [Token Bucket Behavior](#token-bucket-behavior)
+- [Security Model](#security-model)
+- [Caching](#caching)
 - [Performance](#performance)
-- [Roadmap](#roadmap)
-- [Author](#author)
+- [Error Responses](#error-responses)
+- [Development](#development)
+- [Project Status](#project-status)
+- [License](#license)
+
+---
+
+## Overview
+
+Secure API provides the following flow:
+
+1. A tenant registers and receives a 256-bit, URL-safe API key.
+2. The tenant creates a rate-limit policy with a bucket capacity and refill rate.
+3. A protected request supplies the tenant API key and policy information.
+4. Secure API validates the tenant and policy, identifies the bucket by tenant, policy, and client IP, and executes the check atomically in Redis.
+5. The caller receives an allow or deny decision and the time until the next token becomes available.
+
+The current rate-limit check does not proxy or forward a request to a backend. It is an API decision service that applications can call before serving or forwarding their own traffic.
 
 ---
 
 ## Features
 
-- **Token bucket algorithm** with a configurable capacity and refill rate per policy.
-- **Atomic checks in Redis** using a Lua script, so concurrent requests can never read the same token.
-- **Multi-tenant**: every tenant has its own API key and its own policies. Buckets are keyed by `tenantId:policyId:userIp`, so tenants can never share or affect each other's limits.
-- **Caffeine caching** of API key and policy lookups, so the hot path rarely touches MySQL.
-- **Helpful responses**: every answer includes whether the request is allowed, the remaining tokens, and how many seconds to wait (`retryAfter`).
-- **Language-agnostic gateway**: any HTTP backend can sit behind it, with no client library to install.
-- **Secure by default**: BCrypt-hashed passwords, hashed API keys, input validation, and a consistent JSON error format.
-- **Fails fast**: short Redis timeouts mean the service answers with `503` quickly instead of hanging when Redis is down.
+- Atomic Redis-backed token bucket using Lua
+- Redis `TIME` for consistent refill calculations across application instances
+- Multi-tenant API-key and policy lookup
+- Tenant and policy isolation in bucket keys
+- BCrypt password hashing
+- SHA-256 API-key fingerprints
+- JWT authentication for protected endpoints
+- Caffeine cache configuration for API-key and policy lookups
+- Short Redis and database connection timeouts
+- Consistent JSON validation and application error responses
+- Per-request remaining-token and retry information
+- MySQL-backed tenant, user, membership, policy, subsidiary, and credential records
 
 ---
 
-## How it works
+## Architecture
 
 ```mermaid
 flowchart LR
-    U[End user] -->|request| G[API gateway<br/>Spring Boot]
-    G -->|tenant and policy lookup| C[(Caffeine cache)]
-    C -->|cache miss| M[(MySQL)]
-    G -->|atomic Lua script| R[(Redis<br/>token buckets)]
-    G -->|allowed| B[Tenant backend]
-    G -->|blocked| X[429 Too Many Requests]
+    Client[Client application] -->|JWT + X-API-Key| Gateway[Secure API / Spring Boot]
+    Gateway -->|API key lookup| Cache[Caffeine cache]
+    Gateway -->|Cache miss| MySQL[(MySQL)]
+    Gateway -->|Atomic Lua check| Redis[(Redis token buckets)]
+    Redis --> Decision{Allowed?}
+    Decision -->|Yes| Allow[Allowed response]
+    Decision -->|No| Deny[429-style decision]
 ```
 
-1. A user sends a request to the gateway.
-2. The gateway identifies the tenant from the API key and loads the policy. Both lookups are served from the Caffeine cache and only go to MySQL on a cache miss.
-3. The gateway runs the token bucket script in Redis.
-4. If a token is available, the request is forwarded to the tenant's backend and its response is returned.
-5. Otherwise the gateway returns **HTTP 429**.
+The token bucket key has the form:
 
-### The token bucket in one paragraph
+```text
+rateLimit:<tenantId>:<policyId>:<userIp>
+```
 
-Each user has a bucket that holds up to `capacity` tokens and starts full. Each request uses one token. Tokens are added back at `refillRate` tokens per second, but never above the capacity. If the bucket is empty, the request is blocked and the service says how many seconds to wait. This allows short bursts while keeping the long-term rate under control.
+The bucket lives in Redis for one hour after its last update.
 
 ---
 
-## Tech stack
+## Tech Stack
 
 | Area | Technology |
 |---|---|
 | Language | Java 25 |
-| Framework | Spring Boot 4 (Spring Web MVC, Spring Data JPA, Spring Data Redis) |
-| Rate limit state | Redis, with a Lua script |
-| Tenant and policy data | MySQL 8 |
-| Caching | Caffeine (in-process cache for API key and policy lookups) |
-| Password hashing | BCrypt (`spring-security-crypto`) |
-| Load testing | Apache JMeter |
-| Build tool | Maven |
+| Application framework | Spring Boot 4.0.6 |
+| Web | Spring Web MVC |
+| Security | Spring Security, JJWT |
+| Password hashing | BCrypt |
+| API-key hashing | SHA-256 |
+| Policy and tenant storage | Spring Data JPA, MySQL |
+| Rate-limit state | Spring Data Redis, Redis Lua script |
+| Hot lookup cache | Caffeine |
+| Validation | Jakarta Bean Validation |
+| Build tool | Maven Wrapper |
 
 ---
 
-## Getting started
+## Requirements
 
-### Prerequisites
+- Java 25 or compatible JDK
+- Maven Wrapper included in the repository
+- MySQL 8 or a compatible MySQL instance
+- Redis 7 or a compatible Redis instance
+- A Base64-encoded JWT signing secret
 
-- Java 25
-- Maven
-- MySQL 8 running locally
-- Redis running locally (default port 6379)
+No external Maven installation is required; use `./mvnw`.
 
-### 1. Clone the repository
+---
 
-```bash
-git clone https://github.com/ayushkr2706/<your-repo>.git
-cd <your-repo>
+## Configuration
+
+Secure API uses environment variables through `application.properties`.
+
+Create a `.env` file in the repository root:
+
+```dotenv
+SERVER_PORT=8080
+
+DB_URL=jdbc:mysql://localhost:3306/rate_limiter_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+DB_USERNAME=secure_api
+DB_PASSWORD=replace-with-a-strong-password
+
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_TIMEOUT=300ms
+REDIS_CONNECT_TIMEOUT=1s
+
+JWT_SECRET=<base64-encoded-secret>
 ```
 
-### 2. Create the database
+Generate a suitable signing secret with:
+
+```bash
+openssl rand -base64 32
+```
+
+The `.env` file is ignored by Git. Never commit database credentials or the JWT signing secret.
+
+Create the database before starting the application:
 
 ```sql
 CREATE DATABASE rate_limiter_db;
 ```
 
-The tables are created automatically on the first start.
-
-### 3. Configure your secrets
-
-Copy the example file and fill in your own values. **Never commit the real `.env` file.**
-
-```bash
-cp .env.example .env
-```
-
-```
-DB_USERNAME=your-mysql-user
-DB_PASSWORD=change-me
-REDIS_PASSWORD=
-```
-
-The settings that matter for failing fast when Redis is down are in `application.properties`:
-
-```
-spring.data.redis.timeout=300ms
-spring.data.redis.connect-timeout=1s
-```
-
-### 4. Run the service
-
-```bash
-mvn spring-boot:run
-```
-
-The service starts on `http://localhost:8080`.
+Hibernate uses `spring.jpa.hibernate.ddl-auto=update`, so entities can create or update the schema on startup.
 
 ---
 
-## API reference
+## Quick Start
+
+### 1. Start MySQL and Redis
+
+For local services on their default ports:
+
+```bash
+# Verify Redis
+redis-cli ping
+
+# Verify MySQL
+mysql -u secure_api -p -e "SELECT 1"
+```
+
+### 2. Configure the environment
+
+Create and populate `.env` using the variables from [Configuration](#configuration).
+
+### 3. Run the application
+
+```bash
+./mvnw spring-boot:run
+```
+
+The default local URL is:
+
+```text
+http://localhost:8080
+```
+
+### 4. Run tests
+
+```bash
+./mvnw test
+```
+
+---
+
+## API Reference
+
+### Authentication headers
+
+| Header | Used for | Format |
+|---|---|---|
+| `Authorization` | Login-issued JWT on protected endpoints | `Bearer <jwt>` |
+| `X-API-Key` | Tenant and API-key operations | Plain generated API key |
+
+The API-key header is separate from the bearer token. Store API keys server-side and never expose them in client-side source or browser requests.
 
 ### Register a tenant
 
-`POST /api/register`
+```http
+POST /api/auth/register
+Content-Type: application/json
+```
 
 ```json
 {
   "companyName": "Acme Inc",
-  "companyEmail": "team@acme.com",
-  "password": "a-strong-password"
+  "firstName": "Asha",
+  "lastName": "Patel",
+  "email": "asha@acme.com",
+  "password": "replace-with-strong-password"
 }
 ```
 
-Response `201 Created`:
+Response:
+
+```http
+201 Created
+```
 
 ```json
 {
-  "status": "active",
-  "createdAt": "2026-10-09T01:00:00",
-  "apiKey": "rl_live_..."
+  "apiKey": "rl_live_...",
+  "status": "ACTIVE",
+  "createdAt": "2026-12-30T22:47:32"
 }
 ```
 
-> **Copy the API key immediately.** Only a hash of it is stored, so it can never be shown again.
+The API key is returned once. Secure API stores only its SHA-256 fingerprint and a short key hint.
 
-### Check a request against a policy
+### Log in
 
-`POST /api/rate-limit`
-
-Headers:
-
-```
-Authorization: <your API key>
+```http
+POST /api/auth/login
 Content-Type: application/json
 ```
 
-Body:
-
 ```json
 {
-  "policyId": "5c2bdc90-5ac6-4bb7-b68d-8f845c88df0e",
-  "userIp": "203.0.113.5"
+  "email": "asha@acme.com",
+  "password": "replace-with-strong-password"
 }
 ```
 
-Response `200 OK` (request allowed):
+Response:
 
 ```json
 {
+  "accessToken": "<jwt>",
+  "tokenType": "Bearer",
+  "expiresIn": 900
+}
+```
+
+The JWT is signed by the issuer `secureapi` and expires after 900 seconds by default.
+
+### Create a policy
+
+```http
+POST /api/policies
+Authorization: Bearer <jwt>
+X-API-Key: <tenant-api-key>
+Content-Type: application/json
+```
+
+```json
+{
+  "policyName": "Public API",
+  "capacity": 100,
+  "refillRate": 10,
+  "identityType": "IP"
+}
+```
+
+Supported identity values:
+
+- `TENANT`
+- `USER`
+- `IP`
+- `API_KEY`
+
+The current bucket implementation derives identity from the `tenantId`, `policyId`, and `userIp` supplied to the rate-limit check. `identityType` is retained as policy metadata and is not yet used to change bucket construction.
+
+Success response:
+
+```http
+201 Created
+```
+
+```json
+{
+  "policyId": "<uuid>",
+  "policyName": null,
+  "capacity": 100,
+  "refillRate": 10.0,
+  "identityType": null,
+  "createdAt": null
+}
+```
+
+> **Implementation note:** policy creation currently stores the capacity and refill rate but does not yet map `policyName`, `identityType`, or response timestamps in `PolicyService`.
+
+### Create a subsidiary tenant
+
+```http
+POST /api/subsidiary
+Authorization: Bearer <jwt>
+X-API-Key: <parent-api-key>
+Content-Type: application/json
+```
+
+```json
+{
+  "companyName": "Acme Europe"
+}
+```
+
+Success response:
+
+```http
+201 Created
+```
+
+```json
+{
+  "companyName": "Acme Europe",
+  "parentCompanyName": "Acme Inc",
+  "apiKey": "rl_live_...",
+  "status": "ACTIVE",
+  "createdAt": "2026-12-30T22:47:32"
+}
+```
+
+### Check a rate limit
+
+```http
+POST /api/rate-limit
+Authorization: Bearer <jwt>
+X-API-Key: <tenant-api-key>
+Content-Type: application/json
+```
+
+```json
+{
+  "policyId": "<uuid>",
+  "userIp": "203.0.113.10"
+}
+```
+
+Allowed response:
+
+```json
+{
+  "retryAfter": 0.0,
   "allowed": true,
-  "limit": 10,
   "message": "Allowed",
-  "policyId": "5c2bdc90-5ac6-4bb7-b68d-8f845c88df0e",
-  "remainingTokens": 9,
-  "retryAfter": 0.0
+  "limit": 100,
+  "remainingTokens": 99,
+  "policyId": "<uuid>"
 }
 ```
 
-Response `200 OK` (request blocked, the tenant should answer with HTTP 429):
+Denied response:
 
 ```json
 {
+  "retryAfter": 1.0,
   "allowed": false,
-  "limit": 10,
   "message": "Rate Limit Exceeded",
-  "policyId": "5c2bdc90-5ac6-4bb7-b68d-8f845c88df0e",
+  "limit": 100,
   "remainingTokens": 0,
-  "retryAfter": 8.0
+  "policyId": "<uuid>"
 }
 ```
 
-`retryAfter` is the number of seconds until the next token is available.
+`retryAfter` is a rounded number of seconds until the missing token can be refilled.
 
-### Error responses
+### Cache statistics
 
-All errors use the same JSON shape:
-
-```json
-{ "error": "Unauthorized", "message": "Invalid or missing API key" }
+```http
+GET /debug/cache-stats
+Authorization: Bearer <jwt>
 ```
 
-| Status | Meaning |
-|---|---|
-| `400 Bad Request` | Missing or invalid input (for example no `userIp`, or an invalid policy id) |
-| `401 Unauthorized` | Missing or invalid API key |
-| `403 Forbidden` | The tenant exists but is not active |
-| `404 Not Found` | The policy does not exist for this tenant |
-| `409 Conflict` | A tenant with this email already exists |
-| `503 Service Unavailable` | Redis or the database is unavailable |
+This endpoint returns Caffeine cache hit, miss, load, and eviction statistics.
 
 ---
 
-## Design decisions
+## Token Bucket Behavior
 
-**Why Redis with a Lua script?**
-A token bucket needs three steps: read the tokens, check them, subtract one. If two requests do this at the same time with separate commands, both can read the same value and both get through. Redis runs a Lua script as one uninterrupted unit, so the check is always correct, even with many servers or many concurrent requests.
+The Lua script performs the complete read-refill-consume operation atomically in Redis.
 
-**Why does Redis provide the clock?**
-The script asks Redis for the current time (`TIME`) instead of using the application server's clock. If several backend servers run side by side, their clocks can differ slightly, and a single clock keeps refills consistent.
+- A new bucket starts with `capacity` tokens.
+- One token is consumed per allowed request.
+- `refillRate` adds tokens per second.
+- The bucket never grows beyond `capacity`.
+- Redis `TIME` supplies the refill timestamp.
+- Bucket state expires after 3600 seconds.
+- An empty bucket returns a whole-second `retryAfter`.
+- Full buckets discard elapsed leftover time, preventing idle time from being accumulated and spent later.
 
-**Why throw away leftover time when the bucket is full?**
-An early version carried unused refill time forward, which let extra requests through after an idle period. When the bucket is full the script now resets the refill time, so idle time can never be "saved up".
+Example:
 
-**Why cache API key and policy lookups with Caffeine?**
-Every rate-limit check needs the tenant (from the API key) and the policy, and both rarely change. Looking them up in MySQL on every request adds work to the hottest path of the service. Caffeine keeps them in memory inside the application, so repeated checks skip the database round trip. The tradeoff is that cached data can be briefly stale: a changed policy or a deactivated tenant is only picked up once the cached entry expires or is evicted. Bucket state itself is never cached this way. It always lives in Redis, so the token counts stay accurate.
+```text
+capacity = 10
+refillRate = 2 tokens/second
+```
 
-**Why a gateway instead of a client library?**
-A library ties tenants to one language and needs code changes in their application. A gateway works with any HTTP backend. The tradeoff is an extra network hop, and the gateway must stay highly available.
-
-**Why short timeouts?**
-A rate-limit check sits in front of every request, so waiting a long time for it would slow down every request passing through the gateway. Short timeouts keep a problem in the rate limiter from spreading.
+The bucket holds at most 10 tokens and replenishes at two tokens per second.
 
 ---
 
-## Security
+## Security Model
 
-- **Passwords** are stored as BCrypt hashes, never as plain text.
-- **API keys** are random, are stored only as a SHA-256 hash plus a short hint for support, and are shown to the tenant once, at registration.
-- **Tenant isolation**: policies are always looked up by policy id **and** tenant id, and bucket keys include the tenant id.
-- **Input validation** on all request bodies, with clear `400` responses.
-- **No internal details in errors**: stack traces and database messages are logged on the server and never returned to callers.
-- Secrets are kept in environment settings (`.env` is git-ignored), not in the code.
+### Passwords
+
+Passwords are encoded with BCrypt before persistence and are never returned in API responses.
+
+### API keys
+
+API keys are generated with `SecureRandom`, contain 32 random bytes, and use a `rl_live_` prefix. Secure API stores:
+
+- A SHA-256 fingerprint for lookup
+- A short key hint for support
+- The associated tenant
+- An active/inactive status
+
+The plaintext key is returned at registration or subsidiary creation and cannot be recovered later.
+
+### Tenant isolation
+
+Policy lookup is scoped to both tenant ID and policy ID. Redis bucket keys include tenant ID, policy ID, and client IP, preventing one tenant or user bucket from affecting another.
+
+### JWT authentication
+
+Login returns a bearer JWT containing the user ID as the subject. Protected endpoints require the JWT to belong to an active user and use the JWT issuer and signing secret to validate the token.
+
+### Request validation
+
+Request DTOs use Jakarta validation constraints, and validation failures are returned as structured `400 Bad Request` responses.
+
+---
+
+## Caching
+
+Secure API defines Caffeine caches for:
+
+| Cache | Maximum entries | Default expiration |
+|---|---|---|
+| `apiCache` | 10,000 | 60 seconds |
+| `policyCache` | 2,000 | 300 seconds |
+
+Cached lookups reduce MySQL reads for API-key and policy metadata. Redis remains the source of truth for token balance and retry state.
+
+The current `application.properties` sets `spring.cache.type=none`. Change or remove that setting if Caffeine caching should be enabled for runtime lookup caching.
 
 ---
 
 ## Performance
 
-Load-tested with Apache JMeter on a single laptop, where the application, MySQL, Redis and JMeter all ran on the same machine. Each workload was run with Caffeine caching **enabled** and **disabled** (API key and policy lookups), and the figures below are averages across runs.
+The project previously published Apache JMeter measurements using a laptop where the application, MySQL, Redis, and JMeter ran on the same machine.
 
+Test setup:
 
-**Setup:** 50 concurrent users, 5 second ramp-up, 30 seconds.
+- 50 concurrent users
+- 5-second ramp-up
+- 30-second duration
 
-| Workload | Caching | Throughput (req/s) | p95 | p99 |
-|---|---|---|---|---|
-| Random keys | Enabled | **21,508.8** | **3.67 ms** | **3.67 ms** |
-| Random keys | Disabled | 19,349.5 | 4.00 ms | 8.00 ms |
-| Single key | Enabled | **16,757.6** | 4.00 ms | **4.33 ms** |
-| Single key | Disabled | 14,904.1 | 4.00 ms | 5.00 ms |
+| Workload | Cache lookup | Throughput | p95 | p99 |
+|---|---|---:|---:|---:|
+| Random keys | Enabled | 21,508.8 req/s | 3.67 ms | 3.67 ms |
+| Random keys | Disabled | 19,349.5 req/s | 4.00 ms | 8.00 ms |
+| Single key | Enabled | 16,757.6 req/s | 4.00 ms | 4.33 ms |
+| Single key | Disabled | 14,904.1 req/s | 4.00 ms | 5.00 ms |
 
-### What caching changed
-
-| Workload | Throughput | p95 | p99 |
-|---|---|---|---|
-| Random keys | +11.2% | 4.00 → 3.67 ms | 8.00 → 3.67 ms (-54%) |
-| Single key | +12.4% | unchanged (4.00 ms) | 5.00 → 4.33 ms (-13%) |
-
-- Caching raised throughput by roughly 11-12% in both workloads.
-- The biggest win is tail latency: with random keys, p99 more than halved, since fewer requests wait on MySQL.
-- Median-ish latency (p95) barely moves because Redis and the network hop dominate the cost of a request once the database is out of the way.
-
-Because everything ran on one machine, compare these numbers with each other, not with production figures.
+These are local comparative measurements, not production benchmarks. Cache-enabled runs improved throughput by approximately 11-12% and reduced tail latency significantly for random-key workloads.
 
 ---
 
+## Error Responses
 
-## Roadmap
+Application errors use a consistent JSON structure:
 
-- [x] Token bucket in Redis with an atomic Lua script
-- [x] Multi-tenant policies and API keys
-- [x] Hashed passwords and hashed API keys
-- [x] Validation and consistent error responses
-- [x] Fast failure when Redis is down
-- [x] Move from a Java client library to an API gateway
-- [x] Baseline load test with JMeter
-- [x] Cache API key and policy lookups with Caffeine, then re-measure
-- [ ] Structured logging, health checks and metrics
-- [ ] Automated tests (Lua script, gateway and API)
-- [ ] Docker and Docker Compose setup
-- [ ] CI with GitHub Actions
-- [ ] Load test the gateway end to end
+```json
+{
+  "error": "Unauthorized",
+  "message": "Invalid or missing API key"
+}
+```
+
+| Status | Meaning |
+|---|---|
+| `400 Bad Request` | Invalid JSON or failed request validation |
+| `401 Unauthorized` | Missing or invalid JWT or API key |
+| `403 Forbidden` | Tenant or user is inactive |
+| `404 Not Found` | Requested user or policy was not found |
+| `409 Conflict` | Tenant or user already exists |
+| `429-style decision` | The Lua result reports `allowed: false` |
+| `503 Service Unavailable` | Database or storage access is temporarily unavailable |
 
 ---
 
-## Author
+## Development
 
-**Ayush**
-GitHub: [@ayushkr2706](https://github.com/ayushkr2706)
+Useful Maven commands:
+
+```bash
+# Compile
+./mvnw compile
+
+# Run tests
+./mvnw test
+
+# Package executable JAR
+./mvnw clean package
+
+# Run the packaged application
+java -jar target/rateLimiterApp-0.0.1-SNAPSHOT.jar
+```
+
+Repository layout:
+
+```text
+src/main/java/
+  com/ayush/rateLimiterApp/
+    authManagement/
+    tenantManagement/
+    apiCredentialManagement/
+    PolicyManagement/
+    subsidiaryManagement/
+    invitationManagement/
+    rateLimiting/
+    routing/
+    cache/
+    security/
+    globalException/
+src/main/resources/
+  application.properties
+  scripts/tokenBucket.lua
+src/test/
+```
+
+---
+
+## Project Status
+
+Implemented:
+
+- Tenant and user registration
+- BCrypt password storage
+- SHA-256 API-key fingerprinting
+- JWT login
+- Policy creation
+- Subsidiary tenant creation
+- Redis Lua token bucket
+- Caffeine lookup caches
+- Consistent exception handling
+- JMeter load-test baseline
+
+Known incomplete areas:
+
+- Backend request routing and proxy forwarding
+- User invitation endpoint implementation
+- Policy name and identity metadata persistence in the policy creation service
+- Automated Lua and end-to-end integration coverage
+- Docker and Docker Compose support
+- Metrics and health checks
+- CI/CD pipeline
+
+---
+
+## License
+
+No license has been added to this repository. Add a license file before publishing the project for public use or distribution.
