@@ -1,13 +1,10 @@
 package com.ayush.rateLimiterApp.rateLimiting.service;
 
-import com.ayush.rateLimiterApp.apiCredentialManagement.entity.ApiCredentials;
 import com.ayush.rateLimiterApp.apiCredentialManagement.repository.ApiRepository;
 import com.ayush.rateLimiterApp.apiCredentialManagement.utility.ApiKeyUtil;
 import com.ayush.rateLimiterApp.rateLimiting.dto.*;
-import com.ayush.rateLimiterApp.rateLimiting.entity.Policies;
 import com.ayush.rateLimiterApp.rateLimiting.exception.*;
 import com.ayush.rateLimiterApp.rateLimiting.repository.PolicyRepository;
-import com.ayush.rateLimiterApp.tenantManagement.entity.Tenants;
 import org.springframework.stereotype.Service;
 import java.util.UUID;
 

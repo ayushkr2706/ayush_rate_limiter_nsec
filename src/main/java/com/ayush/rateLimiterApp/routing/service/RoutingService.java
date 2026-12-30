@@ -1,6 +1,5 @@
 package com.ayush.rateLimiterApp.routing.service;
 
-import com.ayush.rateLimiterApp.rateLimiting.entity.Policies;
 import com.ayush.rateLimiterApp.subsidiaryManagement.dto.RoutingRequestDto;
 import org.springframework.stereotype.Service;
 

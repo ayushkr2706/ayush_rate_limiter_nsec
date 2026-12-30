@@ -29,7 +29,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Service
-public class TenantRegistrationService {
+public class TenantAndUserRegistrationService {
 
     private final TenantRepository tenantRepository;
 
@@ -41,11 +41,11 @@ public class TenantRegistrationService {
 
     private final PasswordEncoder passwordEncoder;
 
-    public TenantRegistrationService(TenantRepository tenantRepository,
-                                     ApiRepository apiRepository,
-                                     PasswordEncoder passwordEncoder,
-                                     UserRepository userRepository,
-                                     UserMembershipRepository userMembershipRepository) {
+    public TenantAndUserRegistrationService(TenantRepository tenantRepository,
+                                            ApiRepository apiRepository,
+                                            PasswordEncoder passwordEncoder,
+                                            UserRepository userRepository,
+                                            UserMembershipRepository userMembershipRepository) {
 
         this.tenantRepository = tenantRepository;
         this.apiRepository = apiRepository;

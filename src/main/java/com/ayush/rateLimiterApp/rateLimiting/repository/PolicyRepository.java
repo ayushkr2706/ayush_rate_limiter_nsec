@@ -1,6 +1,6 @@
 package com.ayush.rateLimiterApp.rateLimiting.repository;
 
-import com.ayush.rateLimiterApp.rateLimiting.entity.Policies;
+import com.ayush.rateLimiterApp.PolicyManagement.entity.Policies;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;

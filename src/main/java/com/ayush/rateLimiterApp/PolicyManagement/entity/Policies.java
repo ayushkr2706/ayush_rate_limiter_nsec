@@ -1,4 +1,4 @@
-package com.ayush.rateLimiterApp.rateLimiting.entity;
+package com.ayush.rateLimiterApp.PolicyManagement.entity;
 
 import com.ayush.rateLimiterApp.PolicyManagement.enums.PolicyStatus;
 import com.ayush.rateLimiterApp.rateLimiting.enums.IdentityType;

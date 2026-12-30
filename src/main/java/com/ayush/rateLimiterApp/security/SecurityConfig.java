@@ -19,7 +19,7 @@ public class SecurityConfig {
 
     //Put the returned SecurityFilterChain object in the Spring IOC container.
     @Bean
-    public SecurityFilterChain createFilterChain(HttpSecurity httpSecurity) throws Exception{
+    public SecurityFilterChain filterChain(HttpSecurity httpSecurity) throws Exception{
 
         //Disable the CSRF (Cross-Site Request Forgery)
         httpSecurity

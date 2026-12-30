@@ -1,6 +1,6 @@
 package com.ayush.rateLimiterApp.routing.entity;
 
-import com.ayush.rateLimiterApp.rateLimiting.entity.Policies;
+import com.ayush.rateLimiterApp.PolicyManagement.entity.Policies;
 import com.ayush.rateLimiterApp.rateLimiting.enums.HttpMethod;
 import com.ayush.rateLimiterApp.tenantManagement.entity.Tenants;
 import jakarta.persistence.*;

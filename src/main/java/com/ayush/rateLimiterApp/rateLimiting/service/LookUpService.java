@@ -6,7 +6,7 @@ import com.ayush.rateLimiterApp.apiCredentialManagement.enums.ApiCredentialStatu
 import com.ayush.rateLimiterApp.apiCredentialManagement.repository.ApiRepository;
 import com.ayush.rateLimiterApp.rateLimiting.dto.ApiKeyInfo;
 import com.ayush.rateLimiterApp.rateLimiting.dto.PolicyInfo;
-import com.ayush.rateLimiterApp.rateLimiting.entity.Policies;
+import com.ayush.rateLimiterApp.PolicyManagement.entity.Policies;
 import com.ayush.rateLimiterApp.rateLimiting.repository.PolicyRepository;
 import com.ayush.rateLimiterApp.tenantManagement.enums.TenantStatus;
 import org.springframework.cache.annotation.Cacheable;
