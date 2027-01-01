@@ -30,4 +30,8 @@ public class CustomUserDetails implements UserDetails {
     public String getUsername() {
         return user.getEmail();
     }
+
+    public Users getUser() {
+        return user;
+    }
 }
